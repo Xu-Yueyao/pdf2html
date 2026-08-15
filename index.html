@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF to Editable HTML - 高保真版</title>
+<script src="https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<style>
+  :root{--bg:#f5f5f5;--s:#fff;--ink:#1a1a2e;--ink2:#555;--ink3:#999;--line:#e5e5e5;--p:#4f46e5;--pl:#eef2ff;--pd:#3730a3;--ok:#10b981;--r:12px;--sh:0 1px 3px rgba(0,0,0,.08)}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);min-height:100vh;display:flex;flex-direction:column}
+  .hd{background:var(--s);border-bottom:1px solid var(--line);padding:14px 28px;display:flex;align-items:center;gap:14px}
+  .hd .logo{width:34px;height:34px;background:var(--p);border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px}
+  .hd h1{font-size:17px;font-weight:700}
+  .hd .sub{color:var(--ink3);font-size:12px;margin-left:auto}
+  .main{flex:1;display:flex;flex-direction:column;align-items:center;padding:36px 20px 50px}
+  .up{width:100%;max-width:580px;background:var(--s);border:2px dashed var(--line);border-radius:var(--r);padding:50px 36px;text-align:center;cursor:pointer;transition:all .2s}
+  .up:hover,.up.drag{border-color:var(--p);background:var(--pl)}
+  .up-icon{width:56px;height:56px;margin:0 auto 16px;background:var(--pl);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px}
+  .up h2{font-size:17px;font-weight:600;margin-bottom:6px}
+  .up p{color:var(--ink3);font-size:13px;line-height:1.6}
+  .up input{display:none}
+  .up-btn{display:inline-block;margin-top:16px;padding:9px 24px;background:var(--p);color:#fff;border-radius:8px;font-size:13px;font-weight:600;border:none;cursor:pointer}
+  .up-btn:hover{background:var(--pd)}
+  .opts{width:100%;max-width:580px;background:var(--s);border-radius:var(--r);padding:20px;box-shadow:var(--sh);margin-top:20px;display:none}
+  .opts.show{display:block}
+  .opts h3{font-size:14px;font-weight:600;margin-bottom:12px}
+  .orow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .orow:last-child{border-bottom:none}
+  .orow label{font-size:13px;font-weight:500;flex:1}
+  .orow select,.orow input[type=text]{padding:5px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px}
+  .orow select{min-width:130px}
+  .prog{width:100%;max-width:580px;background:var(--s);border-radius:var(--r);padding:28px;box-shadow:var(--sh);display:none}
+  .prog.show{display:block}
+  .prog-t{font-size:15px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+  .spinner{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--p);border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .pbar-w{width:100%;height:7px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:10px}
+  .pbar{height:100%;background:linear-gradient(90deg,var(--p),#06b6d4);border-radius:4px;transition:width .3s;width:0%}
+  .psteps{list-style:none}
+  .psteps li{font-size:12px;color:var(--ink3);padding:3px 0;display:flex;align-items:center;gap:8px}
+  .psteps li .dot{width:7px;height:7px;border-radius:50%;background:var(--line);flex:none}
+  .psteps li.done{color:var(--ink2)}.psteps li.done .dot{background:var(--ok)}
+  .psteps li.active{color:var(--p);font-weight:600}.psteps li.active .dot{background:var(--p);animation:pulse .8s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .res{width:100%;max-width:1200px;display:none}
+  .res.show{display:block}
+  .res-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+  .res-hd h2{font-size:16px;font-weight:700}
+  .res-acts{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{padding:8px 18px;border:none;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s}
+  .btn-p{background:var(--p);color:#fff}.btn-p:hover{background:var(--pd)}
+  .btn-o{background:var(--s);color:var(--ink);border:1px solid var(--line)}.btn-o:hover{border-color:var(--p);color:var(--p)}
+  .btn-ok{background:var(--ok);color:#fff}.btn-ok:hover{background:#059669}
+  .prev-wrap{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.prev-wrap{grid-template-columns:1fr}}
+  .prev-card{background:var(--s);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+  .prev-card .ch{padding:12px 16px;border-bottom:1px solid var(--line);font-size:12px;font-weight:600;color:var(--ink2);display:flex;align-items:center;gap:8px}
+  .prev-card .ch .badge{font-size:10px;padding:2px 7px;border-radius:4px;background:var(--pl);color:var(--p)}
+  .prev-card .cb{height:600px;overflow:auto;background:#e8e8e8}
+  .prev-card .cb iframe{width:100%;height:100%;border:none}
+  .prev-card .cb canvas{max-width:100%;display:block;margin:0 auto}
+  .feats{width:100%;max-width:720px;display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:36px}
+  @media(max-width:600px){.feats{grid-template-columns:1fr}}
+  .feat{background:var(--s);border-radius:var(--r);padding:20px;box-shadow:var(--sh)}
+  .feat h3{font-size:13px;font-weight:600;margin-bottom:4px}
+  .feat p{font-size:12px;color:var(--ink3);line-height:1.5}
+  .ft{padding:16px 0;color:var(--ink3);font-size:11px;text-align:center;border-top:1px solid var(--line);background:var(--s)}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#333;color:#fff;padding:9px 20px;border-radius:8px;font-size:12px;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.2);animation:ti .3s}
+  @keyframes ti{from{opacity:0;transform:translateX(-50%) translateY(8px)}}
+  .loading-hint{margin-top:20px;color:var(--ink3);font-size:12px;display:none}
+  .loading-hint.show{display:block}
+</style>
+</head>
+<body>
+
+<div class="hd">
+  <div class="logo">P2H</div>
+  <h1>PDF to Editable HTML</h1>
+  <span class="sub">高保真转换 · 纯前端处理</span>
+</div>
+
+<div class="main">
+  <div id="libLoading" class="loading-hint show">正在加载 PDF 解析库，请稍候...</div>
+  <div class="up" id="upArea" style="display:none">
+    <div class="up-icon">📄</div>
+    <h2>拖拽 PDF 文件到这里</h2>
+    <p>或点击选择文件 · 高保真转换，保留原始布局和样式</p>
+    <button class="up-btn" id="upBtn">选择 PDF 文件</button>
+    <input type="file" id="fileIn" accept=".pdf">
+  </div>
+
+  <div class="opts" id="optsPanel">
+    <h3>转换选项</h3>
+    <div class="orow"><label>页面范围</label><input type="text" id="optPages" placeholder="留空=全部，如: 1-3"></div>
+    <div class="orow"><label>渲染质量</label><select id="optQuality"><option value="2">标准 (2x)</option><option value="3" selected>高清 (3x)</option><option value="4">超高清 (4x)</option></select></div>
+  </div>
+
+  <div class="prog" id="progPanel">
+    <div class="prog-t"><div class="spinner"></div><span id="progTitle">正在处理...</span></div>
+    <div class="pbar-w"><div class="pbar" id="pbar"></div></div>
+    <ul class="psteps" id="psteps">
+      <li id="s1"><span class="dot"></span>加载 PDF</li>
+      <li id="s2"><span class="dot"></span>渲染页面为高清图片</li>
+      <li id="s3"><span class="dot"></span>提取文本层</li>
+      <li id="s4"><span class="dot"></span>生成可编辑 HTML</li>
+    </ul>
+  </div>
+
+  <div class="res" id="resPanel">
+    <div class="res-hd">
+      <h2 id="resTitle">转换完成</h2>
+      <div class="res-acts">
+        <button class="btn btn-o" onclick="resetApp()">转换新文件</button>
+        <button class="btn btn-p" onclick="dlHTML()">下载 HTML</button>
+        <button class="btn btn-ok" onclick="prevHTML()">全屏预览</button>
+      </div>
+    </div>
+    <div class="prev-wrap">
+      <div class="prev-card">
+        <div class="ch">原始 PDF</div>
+        <div class="cb" id="pdfPrev"></div>
+      </div>
+      <div class="prev-card">
+        <div class="ch">生成 HTML</div>
+        <div class="cb" id="htmlPrev"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="feats" id="featSec" style="display:none">
+    <div class="feat"><h3>🎯 高保真</h3><p>使用高清渲染，视觉效果与原始 PDF 几乎一致</p></div>
+    <div class="feat"><h3>🔒 隐私安全</h3><p>所有处理在浏览器本地完成，文件不上传</p></div>
+  </div>
+</div>
+
+<div class="ft">PDF to Editable HTML · 高保真版</div>
+
+<script>
+function waitForPdfJs() {
+  if (typeof pdfjsLib !== 'undefined') {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    document.getElementById('libLoading').classList.remove('show');
+    document.getElementById('upArea').style.display = '';
+    document.getElementById('featSec').style.display = '';
+    initApp();
+  } else {
+    setTimeout(waitForPdfJs, 200);
+  }
+}
+waitForPdfJs();
+
+var genHTML = '', pdfName = '';
+
+function initApp() {
+  var upArea = document.getElementById('upArea');
+  var fileIn = document.getElementById('fileIn');
+  var upBtn = document.getElementById('upBtn');
+  var optsPanel = document.getElementById('optsPanel');
+
+  upBtn.onclick = function(e) { e.stopPropagation(); fileIn.click(); };
+  upArea.onclick = function() { fileIn.click(); };
+  upArea.ondragover = function(e) { e.preventDefault(); upArea.classList.add('drag'); };
+  upArea.ondragleave = function() { upArea.classList.remove('drag'); };
+  upArea.ondrop = function(e) {
+    e.preventDefault(); upArea.classList.remove('drag');
+    var f = e.dataTransfer.files[0];
+    if (f && f.type === 'application/pdf') go(f); else toast('请上传 PDF 文件');
+  };
+  fileIn.onchange = function() { if (fileIn.files[0]) go(fileIn.files[0]); };
+}
+
+function go(file) {
+  pdfName = file.name.replace(/\.pdf$/i, '');
+  document.getElementById('optsPanel').classList.add('show');
+  document.getElementById('upArea').style.display = 'none';
+  document.getElementById('featSec').style.display = 'none';
+
+  showProg();
+  var reader = new FileReader();
+  reader.onload = function(e) { processPDF(new Uint8Array(e.target.result)); };
+  reader.readAsArrayBuffer(file);
+}
+
+async function processPDF(data) {
+  try {
+    setStep(1);
+    var pdf = await pdfjsLib.getDocument({ data: data }).promise;
+    var total = pdf.numPages;
+    var pagesStr = document.getElementById('optPages').value.trim();
+    var range = parseRange(pagesStr, total);
+    var scale = +document.getElementById('optQuality').value || 3;
+    // pdfInfo badge removed
+    setPct(5);
+
+    // PDF preview
+    showPdfPrev(pdf, 1);
+
+    // Step 2 - render pages as high-res images
+    setStep(2);
+    var pagesData = [];
+    for (var i = 0; i < range.length; i++) {
+      var pn = range[i];
+      var page = await pdf.getPage(pn);
+      var vp = page.getViewport({ scale: scale });
+      
+      // Render to canvas
+      var canvas = document.createElement('canvas');
+      canvas.width = vp.width;
+      canvas.height = vp.height;
+      var ctx = canvas.getContext('2d');
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      var imgData = canvas.toDataURL('image/png');
+      
+      // Get original viewport for text positioning
+      var vpOrig = page.getViewport({ scale: 1 });
+      
+      // Extract text content
+      var tc = await page.getTextContent();
+      var textItems = [];
+      for (var j = 0; j < tc.items.length; j++) {
+        var it = tc.items[j];
+        if (!it.str) continue;
+        textItems.push({
+          text: it.str,
+          x: it.transform[4],
+          y: it.transform[5], // PDF 原始 Y 坐标（从下往上）
+          fontSize: Math.abs(it.transform[0]) || 12,
+          fontName: it.fontName || '',
+          width: it.width,
+          height: it.height
+        });
+      }
+      
+      pagesData.push({
+        pn: pn,
+        imgData: imgData,
+        width: vp.width,
+        height: vp.height,
+        origWidth: vpOrig.width,
+        origHeight: vpOrig.height,
+        scale: scale,
+        texts: textItems
+      });
+      
+      setPct(5 + Math.round(((i+1) / range.length) * 70));
+    }
+
+    // Step 3 - extract text layer (already done above)
+    setStep(3);
+    setPct(80);
+
+    // Step 4 - generate HTML
+    setStep(4);
+    genHTML = buildHighFidelityHTML(pagesData, pdfName);
+    setPct(100);
+
+    await sleep(400);
+    showRes();
+  } catch (err) {
+    console.error(err);
+    toast('处理失败: ' + err.message);
+    resetApp();
+  }
+}
+
+function buildHighFidelityHTML(pagesData, name) {
+  var pagesHTML = '';
+  
+  for (var p = 0; p < pagesData.length; p++) {
+    var pg = pagesData[p];
+    var wMM = (pg.origWidth * 25.4 / 72).toFixed(1);
+    var hMM = (pg.origHeight * 25.4 / 72).toFixed(1);
+    
+    // 计算缩放比：屏幕CSS像素 / PDF点
+    var scaleRatio = (wMM * 96 / 25.4) / pg.origWidth;
+    
+    pagesHTML += '<div class="page" style="width:' + wMM + 'mm;height:' + hMM + 'mm;font-size:' + scaleRatio.toFixed(4) + 'px;">\n';
+    
+    // 底层：高清图片（视觉）
+    pagesHTML += '  <img class="bg" src="' + pg.imgData + '" style="width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none;">\n';
+    
+    // 上层：透明文本（可选中复制）
+    // 按段落分组：连续的多行文本合并成一个大 span，改善选择体验
+    pagesHTML += '  <div class="text-layer">\n';
+    
+    // 第一步：按行分组（相同 Y 坐标和字号）
+    var lines = {};
+    for (var t = 0; t < pg.texts.length; t++) {
+      var txt = pg.texts[t];
+      if (!txt.text.trim()) continue;
+      var lineKey = Math.round((pg.origHeight - txt.y) / pg.origHeight * 10000) + '_' + Math.round(txt.fontSize * 10);
+      if (!lines[lineKey]) lines[lineKey] = { y: pg.origHeight - txt.y, fs: txt.fontSize, texts: [] };
+      lines[lineKey].texts.push({ x: txt.x, text: txt.text });
+    }
+    
+    // 第二步：把连续的行合并为段落
+    var paragraphs = [];
+    // 兼容写法：Object.values 的 polyfill
+    var linesArray = [];
+    for (var key in lines) {
+      if (lines.hasOwnProperty(key)) {
+        linesArray.push(lines[key]);
+      }
+    }
+    var sortedLines = linesArray.sort(function(a, b) { return a.y - b.y; });
+    var currentPara = null;
+    
+    for (var i = 0; i < sortedLines.length; i++) {
+      var line = sortedLines[i];
+      line.texts.sort(function(a, b) { return a.x - b.x; });
+      
+      // 判断是否属于当前段落
+      var isSamePara = false;
+      if (currentPara) {
+        var lineSpacing = line.y - currentPara.lastY;
+        var normalLineSpacing = line.fs * 1.2;
+        var xDiff = Math.abs(line.texts[0].x - currentPara.firstX);
+        isSamePara = Math.abs(currentPara.fs - line.fs) < 0.5 && 
+                     lineSpacing < normalLineSpacing * 1.3 && 
+                     xDiff < pg.origWidth * 0.05;
+      }
+      
+      if (isSamePara) {
+        // 属于当前段落
+        currentPara.lines.push(line);
+        currentPara.lastY = line.y;
+      } else {
+        // 新段落
+        if (currentPara) paragraphs.push(currentPara);
+        currentPara = {
+          fs: line.fs,
+          firstX: line.texts[0].x,
+          lastY: line.y,
+          lines: [line]
+        };
+      }
+    }
+    if (currentPara) paragraphs.push(currentPara);
+    
+    // 第三步：生成 HTML
+    for (var p = 0; p < paragraphs.length; p++) {
+      var para = paragraphs[p];
+      
+      // 取段落内所有行的最小 x 坐标作为左对齐位置
+      var minX = Infinity;
+      for (var i = 0; i < para.lines.length; i++) {
+        if (para.lines[i].texts[0].x < minX) minX = para.lines[i].texts[0].x;
+      }
+      
+      var xPct = ((minX / pg.origWidth) * 100).toFixed(3);
+      var yPct = (((para.lines[0].y - para.fs * 0.85) / pg.origHeight) * 100).toFixed(3);
+      var fsEm = para.fs.toFixed(2);
+      
+      // 合并所有行的文本，行间用换行符连接
+      var allText = para.lines.map(function(line) {
+        return line.texts.map(function(t) { return t.text; }).join(' ');
+      }).join('\n');
+      
+      var escaped = esc(allText);
+      pagesHTML += '    <span style="position:absolute;left:' + xPct + '%;top:' + yPct + '%;font-size:' + fsEm + 'em;color:transparent;white-space:pre-wrap;cursor:text;line-height:1.15;">' + escaped + '</span>\n';
+    }
+    
+    pagesHTML += '  </div>\n';
+    
+    pagesHTML += '</div>\n';
+  }
+
+  return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<title>' + esc(name) + '</title>\n<style>\n*{margin:0;padding:0;box-sizing:border-box}\nbody{background:#e8e8e8;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","SimSun",serif}\n.page{position:relative;margin:40px auto;background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.15);overflow:hidden}\n.text-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:auto}\n.text-layer span{line-height:1;font-family:inherit}\n.text-layer span::selection{background:rgba(79,70,229,0.3);color:transparent}\n@media print{body{background:#fff}.page{margin:0;box-shadow:none}}\n@page{size:A4;margin:0}\n</style>\n</head>\n<body>\n' + pagesHTML + '\n</body>\n</html>';
+}
+
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function showProg() {
+  document.getElementById('optsPanel').classList.remove('show');
+  document.getElementById('progPanel').classList.add('show');
+  document.getElementById('resPanel').classList.remove('show');
+  for (var i=1;i<=4;i++) document.getElementById('s'+i).className='';
+}
+function setStep(n) {
+  for (var i=1;i<=4;i++) {
+    var el = document.getElementById('s'+i);
+    el.className = i<n ? 'done' : i===n ? 'active' : '';
+  }
+}
+function setPct(p) { document.getElementById('pbar').style.width = p+'%'; }
+function sleep(ms) { return new Promise(function(r) { setTimeout(r, ms); }); }
+
+function showPdfPrev(pdf, pn) {
+  pdf.getPage(pn).then(function(page) {
+    var vp = page.getViewport({ scale: 1.2 });
+    var canvas = document.createElement('canvas');
+    canvas.width = vp.width; canvas.height = vp.height;
+    canvas.style.cssText = 'max-width:100%;height:auto;';
+    var ctx = canvas.getContext('2d');
+    page.render({ canvasContext: ctx, viewport: vp });
+    var c = document.getElementById('pdfPrev');
+    c.innerHTML = ''; c.appendChild(canvas);
+  });
+}
+
+function showRes() {
+  document.getElementById('progPanel').classList.remove('show');
+  document.getElementById('resPanel').classList.add('show');
+  document.getElementById('resTitle').textContent = pdfName + ' — 转换完成';
+  var ifr = document.createElement('iframe');
+  ifr.srcdoc = genHTML;
+  var c = document.getElementById('htmlPrev');
+  c.innerHTML = ''; c.appendChild(ifr);
+}
+
+function parseRange(s, total) {
+  if (!s) { var arr = []; for (var i=1;i<=total;i++) arr.push(i); return arr; }
+  var set = {};
+  s.split(',').forEach(function(p) {
+    var m = p.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+    if (m) { for (var i=+m[1];i<=Math.min(+m[2],total);i++) set[i]=true; }
+    else if (+p>=1&&+p<=total) set[+p]=true;
+  });
+  return Object.keys(set).map(Number).sort(function(a,b){return a-b});
+}
+
+window.resetApp = function() {
+  genHTML=''; pdfName='';
+  document.getElementById('resPanel').classList.remove('show');
+  document.getElementById('progPanel').classList.remove('show');
+  document.getElementById('upArea').style.display='';
+  document.getElementById('featSec').style.display='';
+  document.getElementById('optsPanel').classList.remove('show');
+  document.getElementById('fileIn').value='';
+};
+window.dlHTML = function() {
+  if (!genHTML) return;
+  var b = new Blob([genHTML],{type:'text/html;charset=utf-8'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = pdfName+'-editable.html';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+  toast('HTML 文件已下载');
+};
+window.prevHTML = function() {
+  if (!genHTML) return;
+  var w = window.open('','_blank');
+  if (!w) { toast('请允许弹出窗口'); return; }
+  w.document.write(genHTML); w.document.close();
+};
+
+function toast(m) {
+  var t = document.createElement('div');
+  t.className = 'toast'; t.textContent = m;
+  document.body.appendChild(t);
+  setTimeout(function(){t.remove()}, 2600);
+}
+</script>
+
+</body>
+</html>
